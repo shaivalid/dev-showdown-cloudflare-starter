@@ -48,11 +48,27 @@ export default {
 					answer: result.text || 'N/A',
 				});
 			}
-				default:
-					return new Response('Solver not found', { status: 404 });
+			case 'JSON_MODE': {
+				if (!env.DEV_SHOWDOWN_API_KEY) {
+					throw new Error('DEV_SHOWDOWN_API_KEY is required');
+				}
+
+				const workshopLlm = createWorkshopLlm(env.DEV_SHOWDOWN_API_KEY, interactionId);
+				const result = await generateText({
+					model: workshopLlm.chatModel('deli-4'),
+					system: 'You are a JSON mode solver. read the descriptio and extarct the info in a JSON object.',
+					prompt: payload.description,
+				});
+
+				return Response.json({
+					answer: result.text || 'N/A',
+				});
 			}
-		},
-	} satisfies ExportedHandler<Env>;
+			default:
+				return new Response('Solver not found', { status: 404 });
+		}
+	},
+} satisfies ExportedHandler<Env>;
 
 function createWorkshopLlm(apiKey: string, interactionId: string) {
 	return createOpenAICompatible({
