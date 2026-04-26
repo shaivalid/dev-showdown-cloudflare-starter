@@ -64,6 +64,34 @@ export default {
 					answer: result.text || 'N/A',
 				});
 			}
+			case 'BASIC_TOOL_CALL': {
+				if (!env.DEV_SHOWDOWN_API_KEY) {
+					throw new Error('DEV_SHOWDOWN_API_KEY is required');
+				}
+
+				const workshopLlm = createWorkshopLlm(env.DEV_SHOWDOWN_API_KEY, interactionId);
+				const result = await generateText({
+					model: workshopLlm.chatModel('deli-4'),
+					system: 'You should find a city name solver. Read the question and extract the city name.',
+					prompt: payload.question,
+				});
+				const cityName = result.text.match(/the city is (.*)/)?.[1];
+				if (!cityName) {
+					return Response.json({
+						answer: 'N/A',
+					});
+				}
+				const weather = await workshopLlm.callTool('getWeather', { city: cityName });
+				const result2 = await generateText({
+					model: workshopLlm.chatModel('deli-4'),
+					system: 'you are a weather responder - anwer question about the weather in the city.',
+					prompt: `The city name is ${cityName}. The weather is ${weather}.`,
+				});
+
+				return Response.json({
+					answer: result2.text || 'N/A',
+				});
+			}
 			default:
 				return new Response('Solver not found', { status: 404 });
 		}
